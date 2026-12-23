@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Liar's Grid</title>
+<meta name="claude:search" content="A logic puzzle game, related to sudoku and knights-and-knaves riddles. Each puzzle is an empty number grid with a list of rules, and one or two of the rules are false. The player fills the grid and strikes out the lies. Looks like an old printed puzzle book with handwritten pen marks.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Empty grids, printed rules, and at least one of them is a lie. A quiet book of hard logic puzzles.">
+<meta name="theme-color" content="#f4efe2">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="book" hidden>
+  <header class="cover">
+    <h1>Liar’s Grid</h1>
+    <ol class="oath" aria-label="How it works">
+      <li>Every row and every column holds each number once.</li>
+      <li class="lie"><span>Every printed rule is true.</span></li>
+      <li>There is exactly one answer.</li>
+    </ol>
+    <p class="gloss">Fill the empty grid, and strike out the rule that lies.</p>
+  </header>
+  <div class="spread">
+    <section aria-labelledby="contents-h">
+      <h2 id="contents-h">Chapter one</h2>
+      <ol id="contents"></ol>
+      <p><a href="#how-to-play">How to play</a></p>
+    </section>
+    <section aria-labelledby="lies-h">
+      <h2 id="lies-h">Lies exposed</h2>
+      <ol id="lies"></ol>
+      <p class="gloss">Every lie you expose is kept here. All of them return in the last puzzle.</p>
+    </section>
+  </div>
+</main>
+
+<main id="help" class="prose" hidden>
+  <p><a href="#contents">Back to the contents</a></p>
+  <h1>How to play</h1>
+  <p>Fill the grid so that every row and every column holds each number from 1 up to the size of the grid, once each. No numbers are given at the start.</p>
+  <p>Beside the grid is a list of rules. The puzzle tells you how many of them are false. All the others are true. Find the numbers and the false rule together: a puzzle is solved when the grid is full and the right rule is struck out.</p>
+  <h2>What “false” means</h2>
+  <p>A false rule is false as a whole sentence, so at least one part of it fails. If “A1, B2 and C3 are all odd” is false, then at least one of the three is even. The others may still be odd.</p>
+  <h2>Where to begin</h2>
+  <p>Look for two rules that cannot both be true. One of them must be the lie, so everything else can be trusted. If no such pair exists, ask of each rule: what if this one is false? A number that comes out the same in every case is certain.</p>
+  <h2>Reading the rules</h2>
+  <p>Letters name columns and numbers name rows, so C2 is the third cell of the second row. Tap a rule to see its cells. “Every step from A1 to B1 to B2 goes up” means A1 is smaller than B1, and B1 is smaller than B2. A knight moves as in chess: two cells one way and one cell across.</p>
+  <h2>Your tools</h2>
+  <ul>
+    <li><b>Notes</b> writes small candidate numbers.</li>
+    <li><b>Trust</b> and <b>Lie</b> mark what you think of a rule.</li>
+    <li><b>Suppose</b> switches to blue ink. Follow an idea as far as it goes, then keep it or discard all of it.</li>
+    <li><b>Check</b> tells you whether anything you have written is wrong. It does not say where. There are no other hints, and nothing is counted or timed.</li>
+  </ul>
+  <p>Every puzzle has one answer and can be reasoned out. You may have to suppose something and follow it to a contradiction, but never a supposition inside another one.</p>
+  <h2>On a keyboard</h2>
+  <p>Arrow keys move and number keys write. <kbd>Shift</kbd> with a number writes a note, and <kbd>N</kbd> switches notes on and off. <kbd>Backspace</kbd> clears a cell, <kbd>Z</kbd> undoes and <kbd>Y</kbd> redoes.</p>
+</main>
+
+<main id="play" hidden>
+  <header>
+    <a href="#contents" class="back">Contents</a>
+    <h1 id="p-title"></h1>
+    <button id="restart" type="button">Start again</button>
+  </header>
+  <div class="desk">
+    <section class="board" aria-label="Grid">
+      <div id="grid"></div>
+      <div id="pad" role="group" aria-label="Numbers"></div>
+      <div class="tools" role="group" aria-label="Tools">
+        <button id="t-notes" type="button" aria-pressed="false">Notes</button>
+        <button id="t-suppose" type="button">Suppose</button>
+        <button id="t-keep" type="button" hidden>Keep</button>
+        <button id="t-discard" type="button" hidden>Discard</button>
+        <button id="t-undo" type="button">Undo</button>
+        <button id="t-redo" type="button">Redo</button>
+        <button id="t-check" type="button">Check</button>
+      </div>
+      <p id="status" role="status"></p>
+    </section>
+    <section class="rules" aria-labelledby="claim">
+      <h2 id="claim"></h2>
+      <ol id="rules"></ol>
+      <div id="done" hidden></div>
+    </section>
+  </div>
+</main>
+<noscript><p class="prose">This game needs JavaScript.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
