@@ -1,4 +1,4 @@
-// Hang by a Thread: the rope as a curve in the plane, and what it is wound on.
+// The rope as a curve in the plane, and what it is wound on.
 //
 // The rope is a chain of points. Every change moves one point at a time and is
 // allowed only if no nail lies in the area swept, so the rope can never slip
@@ -20,8 +20,11 @@ export function tighten(pts, nails, { near = 9, spread = 17, min = 3, max = 7 } 
     const R = near + spread * (i / pts.length);
     for (const n of nails) {
       if (Math.hypot(q[0] - n.x, q[1] - n.y) >= R) continue;
-      const d = Math.hypot(p[0] - n.x, p[1] - n.y) || 1;
-      q = [n.x + ((p[0] - n.x) / d) * R, n.y + ((p[1] - n.y) / d) * R];
+      // Push the target clear of the nail but keep its sideways motion, so that
+      // folds slide around the nail. Never push it out on the far side.
+      const u = [q[0] - n.x, q[1] - n.y], v = [p[0] - n.x, p[1] - n.y];
+      const o = u[0] * v[0] + u[1] * v[1] > 0 ? u : v, d = Math.hypot(...o) || 1;
+      q = [n.x + (o[0] / d) * R, n.y + (o[1] / d) * R];
     }
     for (let t = 1; t > 0.1; t /= 2) {
       const m = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
@@ -59,15 +62,5 @@ export function reduce(w) {
 }
 /** Does it still hang once the nails in `pulled` are gone? */
 export const hangs = (w, pulled = []) => reduce(w.filter((x) => !pulled.includes(Math.abs(x)))).length > 0;
-export const passes = (w, tests) => tests.every((t) => hangs(w, t.pull) === t.hangs);
-
-const R = 'red', B = 'blue', G = 'gold';
-const row = (...c) => c.map((color, i) => ({ id: i + 1, color, x: 180 + (i - (c.length - 1) / 2) * 96, y: c.length === 3 && i === 1 ? 118 : 150 }));
-const t = (pull, hangs, text) => ({ pull, hangs, text });
-export const LEVELS = [
-  { name: 'Only red', nails: row(R, B), tests: [t([], true, 'It hangs'), t([1], false, 'Pull red: it falls'), t([2], true, 'Pull blue: it stays')] },
-  { name: 'Either one', nails: row(R, B), tests: [t([], true, 'It hangs'), t([1], false, 'Pull red: it falls'), t([2], false, 'Pull blue: it falls')] },
-  { name: 'Red, or both blues', nails: row(B, R, B), tests: [t([], true, 'It hangs'), t([2], false, 'Pull red: it falls'), t([1], true, 'Pull the left blue: it stays'), t([3], true, 'Pull the right blue: it stays'), t([1, 3], false, 'Pull both blues: it falls')] },
-  { name: 'Any two', nails: row(R, B, G), tests: [t([], true, 'It hangs'), t([1], true, 'Pull red: it stays'), t([2], true, 'Pull blue: it stays'), t([3], true, 'Pull gold: it stays'), t([1, 2], false, 'Pull red and blue: it falls'), t([1, 3], false, 'Pull red and gold: it falls'), t([2, 3], false, 'Pull blue and gold: it falls')] },
-  { name: 'Any one of three', nails: row(R, B, G), tests: [t([], true, 'It hangs'), t([1], false, 'Pull red: it falls'), t([2], false, 'Pull blue: it falls'), t([3], false, 'Pull gold: it falls')] },
-];
+/** How often the rope passes over each nail once it is pulled tight. */
+export const passes = (w, id) => w.filter((x) => Math.abs(x) === id).length;

@@ -2,27 +2,32 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Three puzzle prototypes</title>
-<meta name="claude:search" content="Three rough logic puzzle prototypes to compare: winding a rope around nails so a picture falls when a nail is pulled, turning two rings of beads that share places, and sliding wooden rods with blocks to free a red one. Dark teal wall, wood and rope colours. Related to disentanglement puzzles, twisty puzzles and burr puzzles.">
+<title>Hang by a Thread</title>
+<meta name="claude:search" content="A logic puzzle game about hanging pictures badly. The player winds a rope around coloured nails, or places nails in a rope that is already laid, so that the picture hangs but falls when certain nails are pulled. A teal gallery wall with 21 small paintings that appear when solved. Related to picture-hanging puzzles, rope and disentanglement puzzles.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Hang each picture so that it falls. Simple rules, 21 puzzles that look impossible.">
+<meta name="theme-color" content="#0f3038">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<header>
-  <nav id="games" aria-label="Prototypes"></nav>
-</header>
-<main>
-  <section id="intro">
-    <div id="levels" role="group" aria-label="Levels"></div>
-    <h1 id="title"></h1>
-    <p id="rule"></p>
-  </section>
-  <section id="stage" aria-label="Puzzle"></section>
-  <section id="side">
-    <p id="say" role="status"></p>
-    <div id="controls"></div>
-  </section>
+<main id="gallery" hidden>
+  <header>
+    <h1>Hang by a Thread</h1>
+    <p>Hang each picture so that it falls when the right nails are pulled, and only then. A picture shows its face once it is hung properly.</p>
+    <p><a id="go" class="main" href="#only-red">Start</a> <a href="#workbench">Workbench</a></p>
+  </header>
+  <div id="rooms"></div>
 </main>
+<main id="wall" hidden>
+  <nav aria-label="Pages"><a href="#gallery">Gallery</a><span></span><a id="prev">Previous</a><a id="next">Next</a></nav>
+  <section id="intro"><h1 id="title"></h1><p id="rule"></p><div id="count" class="row" role="group" aria-label="Nails on the workbench" hidden></div></section>
+  <section id="stage" aria-label="Puzzle"></section>
+  <section id="side"><p id="say" role="status"></p><div id="controls"></div></section>
+</main>
+<noscript>This game needs JavaScript.</noscript>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

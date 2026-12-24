@@ -1,5 +1,5 @@
 {
-  "name": "logico",
+  "name": "hang-by-a-thread",
   "private": true,
   "type": "module",
   "scripts": {

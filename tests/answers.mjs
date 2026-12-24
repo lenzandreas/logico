@@ -1,0 +1,25 @@
+// SPOILERS: one answer per level. Windings list nail ids, negative when the
+// rope passes over the nail from right to left. Laid levels list nail places.
+export const ANSWERS = {
+  'only-red': [1],
+  'only-both': [1, 2],
+  'either-one': [1, 2, -1, -2],
+  'red-or-both-blues': [2, 1, 3, -2, -3, -1],
+  'laid-1': [[164, 236], [276.5, 227]],
+  'laid-2': [[200, 182], [150.5, 204.5]],
+  'laid-3': [[168.5, 173], [263, 186.5], [195.5, 218]],
+  'red-and-a-blue': [2, 1, 3, -1, -3],
+  'either-pair': [1, 3, 2, 4, -3, -1, -4, -2],
+  'one-of-three': [1, 2, -1, -2, 3, 2, 1, -2, -1, -3],
+  'round-the-table': [1, 3, -1, -3, 2, 4, -2, -4],
+  'two-of-three': [1, 2, 3, -1, -2, -3],
+  'three-of-four': [1, 2, 3, 4, -1, -2, -3, -4],
+  'side-by-side': [2, 3, 4, -2, -4, 1, -3, -1],
+  'red-or-two': [2, 1, 3, -2, 4, 2, -1, -3, -2, 3, 1, -4, -3, -1],
+  'laid-4': [[119, 141.5], [236, 137], [92, 191]],
+  'laid-5': [[276.5, 200], [60.5, 159.5], [141.5, 227]],
+  'worn-1': [1, 2, 3, -1, -2, -3],
+  'worn-2': [2, 1, 3, -1, -3, -2, 3, 1, -3, -1],
+  'worn-3': [2, 3, 4, -2, -4, 1, -3, -1],
+  'worn-4': [1, 2, -1, -2, 3, 4, -3, -4, 2, 1, -2, -1, 4, 3, -4, -3],
+};
