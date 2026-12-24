@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>Hang by a Thread</title>
-<meta name="claude:search" content="A logic puzzle game about hanging pictures badly. The player winds a rope around coloured nails, or places nails in a rope that is already laid, so that the picture hangs but falls when certain nails are pulled. A teal gallery wall with 21 small paintings that appear when solved. Related to picture-hanging puzzles, rope and disentanglement puzzles.">
+<meta name="claude:search" content="A logic puzzle game about hanging pictures badly. The player winds a rope around coloured nails, or places nails in a rope that is already laid, so that the picture hangs but falls when certain nails are pulled. A gallery of six painted rooms with 21 small paintings that turn to face you when solved. Related to picture-hanging puzzles, rope and disentanglement puzzles.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Hang each picture so that it falls. Simple rules, 21 puzzles that look impossible.">
-<meta name="theme-color" content="#0f3038">
+<meta name="theme-color" content="#17454e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -14,11 +14,11 @@
 </head>
 <body>
 <main id="gallery" hidden>
-  <header>
+  <header><div>
     <h1>Hang by a Thread</h1>
     <p>Hang each picture so that it falls when the right nails are pulled, and only then. A picture shows its face once it is hung properly.</p>
     <p><a id="go" class="main" href="#only-red">Start</a> <a href="#workbench">Workbench</a></p>
-  </header>
+  </div><div id="hero"></div></header>
   <div id="rooms"></div>
 </main>
 <main id="wall" hidden>

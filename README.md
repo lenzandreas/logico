@@ -21,7 +21,8 @@ tested and deployed.
 | `site/js/rope.js` | The rope: tightening, and the exact test of whether it hangs |
 | `site/js/levels.js` | Rooms, levels and goals, as data |
 | `site/js/play.js` | One wall: drawing, input, testing |
-| `site/js/app.js`, `art.js`, `laid.js`, `dom.js` | Pages, pictures, laid ropes, helpers |
+| `site/js/themes.js`, `art.js` | Colours of each room, and the pictures |
+| `site/js/app.js`, `laid.js`, `dom.js` | Pages, laid ropes, helpers |
 | `tools/words.mjs` | Finds the shortest windings for a goal |
 | `tools/laid.mjs` | Searches for laid ropes: `node tools/laid.mjs anyTwo 1 45` |
 | `tests/` | Proofs. **`tests/answers.mjs` contains every solution** |
@@ -34,7 +35,8 @@ deletes it from the list, and the picture falls exactly when everything cancels.
 The rope on screen is simulated separately, one point at a time, and may never
 sweep across a nail. The tests check that both always agree.
 
-Earlier experiments are in the history: Liar's Grid at `13b1dc8`, and prototypes
-of Entangled Rings and The Lockbox at `accb00c`.
+The wall is redrawn only while something moves, and an idle wall draws nothing.
+Frames, shadows and nails are painted once and then copied, so keep gradients and
+blur out of the drawing loop in `play.js`.
 
 Fonts are under the SIL Open Font License, see `site/fonts/LICENSES.txt`.

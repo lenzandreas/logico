@@ -2,9 +2,9 @@
 @font-face { font-family: Figtree; src: url(../fonts/figtree-400.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: Figtree; font-weight: 600; src: url(../fonts/figtree-600.woff2) format('woff2'); font-display: swap; }
 /* A painted wall looks the same by day and by night, so there is one palette. */
-:root { color-scheme: dark; --wall: #17424a; --deep: #0f3038; --line: #3f717a; --ink: #f6eedc; --soft: #bfd3d1; --gold: #f5bd3d; --blue: #58a6ff; }
+:root { color-scheme: dark; --wall: #17454e; --panel: #0e3039; --deep: #14262b; --line: #ffffff52; --ink: #f6eedc; --soft: #e2dccd; --gold: #f5bd3d; --blue: #58a6ff; }
 * { box-sizing: border-box; min-width: 0; }
-body { margin: 0; background: var(--wall); color: var(--ink); font: 17px/1.45 Figtree, 'Avenir Next', 'Segoe UI', system-ui, sans-serif; overflow-x: clip; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; background: #14262b; color: var(--ink); font: 17px/1.45 Figtree, 'Avenir Next', 'Segoe UI', system-ui, sans-serif; overflow-x: clip; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 h1, h2 { font-family: 'Young Serif', Georgia, serif; font-weight: 400; line-height: 1.08; margin: 0; text-wrap: balance; }
 p { margin: 0; }
@@ -17,30 +17,47 @@ button[aria-pressed=true] { background: var(--ink); color: var(--deep); }
 a.main { display: inline-block; padding: 10px 22px; border-radius: 8px; text-decoration: none; margin-right: 18px; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 
-#gallery > header { background: var(--deep); padding: clamp(32px, 7vw, 72px) max(5vw, 16px); }
-#gallery > header > * { max-width: 1140px; margin-inline: auto; }
-#gallery h1 { font-size: clamp(42px, 8.5vw, 84px); }
+/* Painted plaster above a wooden rail. Everything here is painted once by the
+   browser; nothing is animated except opacity and transform. */
+.room, #gallery > header, #wall { position: relative; isolation: isolate; overflow: clip; background: url(../icons/plaster.png) 0 0 / 96px, var(--wall); }
+#gallery > header { padding: clamp(24px, 4vw, 48px) max(5vw, 16px); background: radial-gradient(55% 62% at 74% 38%, #ffe9b84d, transparent), url(../icons/plaster.png) 0 0 / 96px, #17454e; }
+#gallery > header > div { max-width: 1140px; margin-inline: auto; }
+#gallery h1 { font-size: clamp(42px, 8vw, 80px); }
 #gallery header p { margin-top: 16px; }
-#gallery header p:nth-of-type(1) { font-size: 19px; max-width: 1140px; }
-#rooms { max-width: 1240px; margin: auto; padding: 12px max(5vw, 16px) 72px; }
-.room { padding-top: 40px; }
-.room h2 { font-size: 27px; }
-.room ol { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 26px 20px; }
+#gallery header p:nth-of-type(1) { font-size: 19px; max-width: 30em; }
+#gallery header p:nth-of-type(2) { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; }
+#hero svg { display: block; width: 100%; max-width: 420px; margin: 8px auto 0; overflow: visible; }
+@media (min-width: 760px) {
+  #gallery > header { display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: 32px; padding-inline: max(5vw, calc(50vw - 570px)); }
+  #gallery > header > div { margin: 0; }
+}
+.room { padding: 34px max(5vw, 16px) 62px; }
+.room::after { content: ''; position: absolute; inset: auto 0 0; height: 30px; background: linear-gradient(#0006, transparent 5px) 0 11px no-repeat, linear-gradient(#ffffff40, #ffffff14 3px, #0003 9px, #0006 11px, transparent 11px), var(--panel); }
+.room h2 { font-size: 29px; text-align: center; }
+.room ol { list-style: none; margin: 20px auto 0; padding: 0; max-width: 1040px; display: flex; flex-wrap: wrap; justify-content: center; gap: 24px clamp(16px, 3vw, 40px); }
+.room li { width: min(calc(50% - 8px), 220px); position: relative; }
+@media (min-width: 760px) { .room li { width: min(calc(25% - 30px), 220px); } }
+.room li::before { content: ''; position: absolute; z-index: -1; inset: -26% -22% 0; background: radial-gradient(closest-side, #ffe9b8, transparent); opacity: .07; }
+.room li:has(.done)::before { opacity: .3; }
 .room a { display: block; text-decoration: none; text-align: center; }
 .room a > svg { display: block; width: 100%; overflow: visible; }
-.room .hang { transition: transform .25s ease-out; transform-origin: 80px 8px; }
-.room a:hover .hang { transform: rotate(-2.5deg); }
+.room .hang { transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); transform-origin: 80px 9px; }
+.room a:hover .hang { transform: rotate(-3deg); }
 .room a span { display: block; margin-top: 8px; line-height: 1.25; }
-.room a:not(.done) span { color: var(--soft); }
 
-#wall { max-width: 1080px; margin: auto; padding: 0 16px 40px; display: grid; gap: 10px 40px; }
+#wall { min-height: 100dvh; padding: 0 max(16px, calc(50vw - 540px)) 40px; display: grid; align-content: start; gap: 10px 40px; }
 nav { display: flex; gap: 18px; align-items: center; color: var(--soft); }
 nav span { flex: 1; }
 nav a { min-height: 48px; display: inline-flex; align-items: center; }
 #wall h1 { font-size: 29px; margin-bottom: 5px; }
 #rule { color: var(--soft); line-height: 1.35; }
-#stage { width: 100%; max-width: min(540px, 60dvh); margin: auto; }
+#stage { position: relative; width: 100%; max-width: min(540px, 60dvh); margin: auto; }
+#stage::before { content: ''; position: absolute; z-index: -1; inset: -12% -16% 0; background: radial-gradient(closest-side, #ffe9b8, transparent); opacity: .13; transition: opacity 1s; }
+.lit #stage::before { opacity: .36; }
+/* The rail and the panelling below it, across the whole page. */
+#stage::after { content: ''; position: absolute; z-index: -2; top: 100%; left: -100vmax; right: -100vmax; height: 200vmax; background: linear-gradient(#ffffff40, #ffffff14 4px, #0003 12px, #0007 14px, #0003 15px, transparent 24px), var(--panel); }
 #stage canvas { display: block; width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+#side { padding-top: 22px; }
 #say { min-height: 1.45em; color: var(--gold); font-weight: 600; }
 #say a { margin-left: 8px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -54,11 +71,8 @@ nav a { min-height: 48px; display: inline-flex; align-items: center; }
   #wall { grid-template: auto auto 1fr / minmax(0, 1.2fr) minmax(0, 1fr); padding: 0 32px 40px; }
   nav { grid-column: 1 / 3; }
   #stage { grid-area: 2 / 1 / 4 / 2; max-width: min(600px, 80dvh); margin: 0; }
+  #side { padding-top: 0; }
   #intro, #side { grid-column: 2; }
   #wall h1 { font-size: 38px; margin: 12px 0 8px; }
 }
-@media (min-width: 1000px) {
-  #rooms { display: grid; grid-template-columns: 1fr 1fr; gap: 0 72px; }
-  .room ol { grid-template-columns: repeat(2, 1fr); }
-}
-@media (prefers-reduced-motion: reduce) { .room .hang { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .room .hang, #stage::before { transition: none; } }

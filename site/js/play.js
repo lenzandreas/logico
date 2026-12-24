@@ -2,10 +2,12 @@
 import { tighten, word, hangs, passes } from './rope.js';
 import { curve, gap, LEFT, RIGHT } from './laid.js';
 import { broken, judge } from './levels.js';
+import { NAIL } from './themes.js';
 import { el, button } from './dom.js';
 
 const W = 360, TOP = 62, H = 430;
-const COLOR = { red: '#f0563f', blue: '#58a6ff', gold: '#f5bd3d', white: '#fff8e8' };
+const FRAME = [118, 340, 124, 88];
+const still = matchMedia('(prefers-reduced-motion: reduce)');
 const near = (p, q, d) => Math.hypot(p[0] - q[0], p[1] - q[1]) < d;
 const copy = (pts) => pts.map((p) => [...p]);
 const TRAY = [[36, 372], [78, 372], [282, 372], [324, 372], [36, 408]];
@@ -13,16 +15,22 @@ const TRAY = [[36, 372], [78, 372], [282, 372], [324, 372], [36, 408]];
 /**
  * level: see levels.js; goal may be empty (the workbench).
  * saved / save: the state to continue from, and a function that keeps it.
- * art: SVG text for the frame. win: called once a test succeeds.
+ * art: SVG text of the framed picture. win: called once a test succeeds.
  */
 export function mount({ level, stage, controls, say, saved, save, art, win }) {
   const laid = level.kind === 'laid', goal = level.goal;
   const cv = el('canvas', { role: 'img', 'aria-label': 'A wall with nails, a rope and a picture. Drag to play.' }), g = cv.getContext('2d');
   cv.style.aspectRatio = `${W} / ${H - TOP}`;
   stage.append(cv);
-  let image = null;
-  const setArt = (svg) => { const im = new Image(); im.onload = () => { image = im; }; im.src = 'data:image/svg+xml,' + encodeURIComponent(svg); };
-  setArt(art);
+  let image = null, turned = null, flip = 0; // while the picture turns round, `turned` is its other side
+  function setArt(svg, turn = false) {
+    const im = new Image();
+    im.onload = () => {
+      if (turn && image && !still.matches) { turned = im; flip = 0.001; } else image = im;
+      sprites = null; wake();
+    };
+    im.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
+  }
 
   // ---- state: `now` is what the player made; `pts` is the rope on screen -----
   const rope0 = laid ? curve(level.rope) : null;
@@ -31,6 +39,8 @@ export function mount({ level, stage, controls, say, saved, save, art, win }) {
   let now = fits(saved) ? saved : blank();
   let pts = laid ? rope0 : copy(now.pts), past = [], future = [];
   let pulled = new Set(), showing = false, falling = false, slack = 0, drop = 0, speed = 0, run = 0, frame = 0, bead = -1;
+  let quiet = 0, last = 0, long = 0, dust = -1, hint = laid || now.tied ? 0 : 5000;
+  const lifts = {};
   let drag = null;
 
   const clone = (s) => (laid ? { spots: s.spots.map((p) => p && [...p]) } : { pts: copy(s.pts), tied: s.tied });
@@ -42,7 +52,7 @@ export function mount({ level, stage, controls, say, saved, save, art, win }) {
   // ---- controls ---------------------------------------------------------------
   const bTest = button('Test it', test, { className: 'main' });
   const bUndo = button('Undo', () => travel(past, future)), bRedo = button('Redo', () => travel(future, past));
-  const bFollow = button('Follow the rope', () => { bead = 0; });
+  const bFollow = button('Follow the rope', () => { bead = 0; wake(); });
   const bClear = button(laid ? 'Remove nails' : 'Unwind all', () => { remember(); now = blank(); settle(); });
   const lines = el('ul', { className: 'goal' }, ...goal.map((l) => el('li', { textContent: l.text })));
   controls.append(el('div', { className: 'row' }, ...(goal.length ? [bTest] : []), bUndo, bRedo, bClear, bFollow), lines);
@@ -61,6 +71,7 @@ export function mount({ level, stage, controls, say, saved, save, art, win }) {
     pulled = new Set(ids); drop = speed = slack = 0; showing = show;
     if (laid || now.tied) pts = copy(rope());
     falling = ready() && (show || !laid) && !hangs(word(rope(), nails()), ids);
+    dust = -1; wake();
   }
 
   async function test() {
@@ -97,6 +108,7 @@ export function mount({ level, stage, controls, say, saved, save, art, win }) {
   }
   cv.onpointerdown = (e) => {
     const p = at(e);
+    wake();
     if (laid) {
       const i = level.nails.findIndex((n, k) => hits(p, n.id, now.spots[k] ?? TRAY[k]));
       if (i >= 0) { e.preventDefault(); drag = { i, from: p, at: null, lift: e.pointerType === 'touch' ? 34 : 0 }; cv.setPointerCapture(e.pointerId); }
@@ -125,6 +137,7 @@ export function mount({ level, stage, controls, say, saved, save, art, win }) {
   }
   cv.onpointermove = (e) => {
     if (!drag) return;
+    wake();
     if (laid) {
       const p = at(e);
       if (!drag.at && near(p, drag.from, 6)) return;
@@ -147,7 +160,7 @@ export function mount({ level, stage, controls, say, saved, save, art, win }) {
   }
   cv.onpointerup = cv.onpointercancel = () => {
     if (!drag) return;
-    const d = drag; drag = null;
+    const d = drag; drag = null; hint = 0; wake();
     if (laid) {
       if (!d.at) return now.spots[d.i] ? toggle(d.i + 1) : undefined;
       const spot = d.at[1] > 326 ? null : place(d.at);
@@ -164,74 +177,150 @@ export function mount({ level, stage, controls, say, saved, save, art, win }) {
   };
 
   // ---- drawing --------------------------------------------------------------------
-  function step() {
-    const active = nails().filter((n) => !pulled.has(n.id));
+  // The wall is redrawn only while something moves. `wake` starts the loop, and
+  // it stops by itself once the rope is at rest, so an idle wall costs nothing.
+  function wake() { quiet = 0; if (!frame) frame = requestAnimationFrame(step); }
+  const measure = () => { let n = 0; for (let i = 1; i < pts.length; i++) n += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return n; };
+  /** Tightens up to `passes` times, but never for longer than a frame allows. */
+  function pullTight(passes, ms, active, how) {
+    const end = performance.now() + ms;
+    for (let i = 0; i < passes; i++) { tighten(pts, active, how); if (i % 4 === 3 && performance.now() > end) break; }
+  }
+  function step(now60) {
+    frame = requestAnimationFrame(step);
+    const dt = now60 - last;
+    if (dt < 12) return; // fast displays: sixty pictures a second are enough
+    last = now60;
+    const ms = Math.min(dt, 50), active = nails().filter((n) => !pulled.has(n.id));
+    let busy = Boolean(drag);
     if (falling) {
-      for (let i = 0; i < 110; i++) tighten(pts, active, { near: 6, spread: 6, min: 4, max: 11 });
-      let len = 0;
-      for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-      if (len < 100 || ++slack > 34) { speed += 1; drop = Math.min(H, drop + speed); }
+      pullTight(110, 7, active, { near: 6, spread: 6, min: 4, max: 11 });
+      if (measure() < 100 || ++slack > 45) { speed += 1; drop += speed; if (dust < 0 && drop > 70) dust = 0; }
+      busy ||= drop < H;
     } else if (!laid) {
       if (!pulled.size) pts = now.pts;
-      for (let i = 0; i < 14; i++) tighten(pts, active, { spread: level.nails.length > 3 ? 21 : 18 });
-    } else if (showing) for (let i = 0; i < 16; i++) tighten(pts, active);
-    draw();
-    frame = requestAnimationFrame(step);
-  }
-  const line = (from, to) => { g.beginPath(); for (let i = from; i <= to; i++) i === from ? g.moveTo(...pts[i]) : g.lineTo(...pts[i]); g.stroke(); };
-  function draw() {
-    const w = Math.round(cv.clientWidth * devicePixelRatio);
-    if (w && cv.width !== w) { cv.width = w; cv.height = Math.round((w * (H - TOP)) / W); }
-    const k = cv.width / W;
-    g.setTransform(k, 0, 0, k, 0, -TOP * k); g.clearRect(0, 0, W, H + TOP);
-    g.lineJoin = g.lineCap = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const dots = level.nails.map((n, i) => ({ ...n, p: laid ? (drag?.i === i && drag.at) || now.spots[i] || TRAY[i] : [n.x, n.y] }));
-    for (const { id, p } of dots) {
-      if (pulled.has(id)) { g.fillStyle = '#0a2229'; g.beginPath(); g.arc(...p, 3.5, 0, 7); g.fill(); }
-      else { g.fillStyle = '#0a222980'; g.beginPath(); g.arc(p[0] + 2, p[1] + 4, 9, 0, 7); g.fill(); }
+      pullTight(14, 6, active, { spread: level.nails.length > 3 ? 21 : 18 });
+    } else if (showing) pullTight(16, 6, active);
+    const size = measure();
+    if (Math.abs(size - long) > 0.03) busy = true;
+    long = size;
+    for (const n of level.nails) {
+      const to = pulled.has(n.id) ? 1 : 0, was = lifts[n.id] ?? to;
+      lifts[n.id] = still.matches || Math.abs(to - was) < 0.01 ? to : was + (to - was) * 0.22;
+      if (lifts[n.id] !== to) busy = true;
     }
-    g.save(); g.translate(0, drop);
-    frameAndPicture();
-    // The rope darkens from its first ring to its last, so it can be followed.
+    if (flip) { flip += ms / 560; if (flip >= 1) { flip = 0; image = turned; turned = null; sprites = null; } busy = true; }
+    if (bead >= 0) { bead += ms / 5500; if (bead >= 1) bead = -1; busy = true; }
+    if (dust >= 0 && dust < 1) { dust += ms / 520; busy = true; }
+    if (hint > 0) { hint -= ms; busy = true; }
+    draw();
+    quiet = busy ? 0 : quiet + 1;
+    if (quiet > 12) { cancelAnimationFrame(frame); frame = 0; }
+  }
+
+  // Everything with gradients or blur is painted once, then copied.
+  let sprites = null;
+  function sprite(w, h, k, paint) {
+    const c = document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k);
+    const x = c.getContext('2d'); x.scale(k, k); paint(x);
+    return { c, w, h };
+  }
+  function paintSprites(k) {
+    const hung = (im) => sprite(FRAME[2] + 24, FRAME[3] + 24, k, (x) => {
+      x.shadowColor = '#0009'; x.shadowBlur = 8 * k; x.shadowOffsetX = 3 * k; x.shadowOffsetY = 5 * k;
+      x.fillStyle = '#000'; x.fillRect(13, 13, FRAME[2] - 2, FRAME[3] - 2); x.shadowColor = 'transparent';
+      if (im) x.drawImage(im, 12, 12, FRAME[2], FRAME[3]);
+    });
+    const head = {};
+    for (const color of new Set(level.nails.map((n) => n.color))) {
+      const [dark, body, light] = NAIL[color];
+      head[color] = [false, true].map((out) => sprite(30, 48, k, (x) => {
+        if (out) { // the shaft shows once a nail is out of the wall
+          const s = x.createLinearGradient(12, 0, 18, 0); s.addColorStop(0, '#e8edf0'); s.addColorStop(1, '#6d7a80');
+          x.fillStyle = s; x.beginPath(); x.moveTo(12.6, 14); x.lineTo(17.4, 14); x.lineTo(16.6, 38); x.lineTo(15, 44); x.lineTo(13.4, 38); x.fill();
+        }
+        x.fillStyle = '#2b1c10'; x.beginPath(); x.arc(15, 14, 10.4, 0, 7); x.fill();
+        x.fillStyle = '#e9c27a'; x.beginPath(); x.arc(15, 14, 9.8, 0, 7); x.fill();
+        const g2 = x.createRadialGradient(12, 10.5, 1, 15, 14, 9.5); g2.addColorStop(0, light); g2.addColorStop(0.35, body); g2.addColorStop(0.78, body); g2.addColorStop(1, dark);
+        x.fillStyle = g2; x.beginPath(); x.arc(15, 14, 8.5, 0, 7); x.fill();
+        x.fillStyle = '#0b0f12'; x.font = '600 12.5px Figtree, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.fillText(color[0].toUpperCase(), 15, 14.6);
+      }));
+    }
+    sprites = { k, front: hung(image), back: turned && hung(turned), head };
+  }
+  const stamp = (s, x, y) => g.drawImage(s.c, x, y, s.w, s.h);
+
+  function draw() {
+    const w = Math.round(cv.clientWidth * Math.min(2, devicePixelRatio));
+    if (!w) return;
+    if (cv.width !== w) { cv.width = w; cv.height = Math.round((w * (H - TOP)) / W); sprites = null; }
+    const k = cv.width / W;
+    if (!sprites) paintSprites(k);
+    g.setTransform(k, 0, 0, k, 0, -TOP * k); g.clearRect(0, 0, W, H + TOP);
+    g.lineJoin = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const dots = level.nails.map((n, i) => ({ ...n, p: laid ? (drag?.i === i && drag.at) || now.spots[i] || TRAY[i] : [n.x, n.y], up: lifts[n.id] ?? 0 }));
+    for (const { p, up } of dots) {
+      if (up > 0.05) { g.fillStyle = '#0009'; g.beginPath(); g.arc(...p, 3.2, 0, 7); g.fill(); g.strokeStyle = '#ffffff30'; g.lineWidth = 1; g.beginPath(); g.arc(...p, 4, 0.3, 2.6); g.stroke(); }
+      g.fillStyle = `rgb(0 0 0 / ${0.38 - 0.2 * up})`; g.beginPath(); g.ellipse(p[0] + 3 + 9 * up, p[1] + 5 - 16 * up, 9.5, 9, 0, 0, 7); g.fill();
+    }
+    g.save();
+    if (drop) { g.translate(180, 336 + drop); g.rotate(still.matches ? 0 : Math.min(0.5, drop * 0.0022)); g.translate(-180, -336); }
+    const turn = flip ? Math.abs(Math.cos(Math.PI * flip)) : 1, side = flip > 0.5 ? sprites.back ?? sprites.front : sprites.front;
+    g.save(); g.translate(180, 0); g.scale(Math.max(0.02, turn), 1); g.translate(-180, 0); stamp(side, FRAME[0] - 12, FRAME[1] - 12); g.restore();
+    for (const p of [LEFT, RIGHT]) {
+      g.strokeStyle = '#4a300c'; g.lineWidth = 4.4; g.beginPath(); g.arc(...p, 6, 0, 7); g.stroke();
+      g.strokeStyle = '#f3c55c'; g.lineWidth = 2.6; g.beginPath(); g.arc(...p, 6, 0, 7); g.stroke();
+    }
+    drawRope();
+    g.restore();
+    if (dust >= 0 && dust < 1 && !still.matches) for (let i = 0; i < 9; i++) {
+      const s = (i - 4) / 4;
+      g.fillStyle = `rgb(244 236 218 / ${0.4 * (1 - dust)})`;
+      g.beginPath(); g.arc(180 + s * (40 + 70 * dust), H - 3 - (1 - s * s) * 16 * dust, 4 + 8 * dust, 0, 7); g.fill();
+    }
+    const wound = level.nails.some((x) => x.most) ? word(rope(), nails()) : null;
+    for (const { id, color, p, most, up } of dots) {
+      stamp(sprites.head[color][up > 0.15 ? 1 : 0], p[0] - 15, p[1] - 14 - LIFT * up);
+      if (most) {
+        const c = passes(wound, id), bad = c > most;
+        g.fillStyle = bad ? '#f25c45' : '#f4ecda'; g.beginPath(); g.roundRect(p[0] - 25, 80, 50, 23, 4); g.fill();
+        g.font = '600 14px Figtree, system-ui, sans-serif'; g.fillStyle = bad ? '#fff' : '#2b1c10'; g.fillText(`${c} of ${most}`, p[0], 92);
+      }
+    }
+  }
+  // A twisted cord that darkens from its first ring to its last, drawn in short
+  // pieces so that later rope visibly lies over earlier rope.
+  function drawRope() {
     const n = pts.length - 1, parts = Math.min(28, n);
+    const all = new Path2D(); pts.forEach((p, i) => (i ? all.lineTo(...p) : all.moveTo(...p)));
+    g.save(); g.translate(2.5, 4); g.lineCap = 'round'; g.strokeStyle = '#0000003d'; g.lineWidth = 5; g.stroke(all); g.restore();
+    let run2 = 0;
     for (let i = 0; i < parts; i++) {
-      const a = Math.floor((i * n) / parts), b = Math.floor(((i + 1) * n) / parts), t = i / parts;
-      g.lineCap = 'butt'; g.strokeStyle = '#3a2610'; g.lineWidth = 4.8; line(a, b);
-      g.strokeStyle = `rgb(${250 - 38 * t} ${236 - 110 * t} ${198 - 140 * t})`; g.lineCap = 'round'; g.lineWidth = 2.9; line(Math.max(0, a - 1), b);
+      const a = Math.floor((i * n) / parts), b = Math.floor(((i + 1) * n) / parts), t = i / parts, from = Math.max(0, a - 1);
+      const path = new Path2D(); path.moveTo(...pts[from]);
+      let len = 0;
+      for (let j = from + 1; j <= b; j++) { path.lineTo(...pts[j]); if (j > a) len += Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]); }
+      const lead = a ? Math.hypot(pts[a][0] - pts[from][0], pts[a][1] - pts[from][1]) : 0;
+      g.lineCap = 'butt'; g.strokeStyle = '#2e1c0c'; g.lineWidth = 5.4; g.stroke(path);
+      g.lineCap = 'round'; g.strokeStyle = `rgb(${252 - 30 * t} ${238 - 100 * t} ${204 - 136 * t})`; g.lineWidth = 3.5; g.stroke(path);
+      g.lineCap = 'butt'; g.setLineDash([1.3, 2.9]); g.lineDashOffset = run2 - lead; g.strokeStyle = '#5a341447'; g.stroke(path); g.setLineDash([]);
+      run2 += len;
     }
     if (bead >= 0) {
-      bead += 1 / 330; if (bead >= 1) bead = -1;
-      else { const p = pts[Math.min(n, Math.floor(bead * n))]; g.fillStyle = '#fff'; g.strokeStyle = '#3a2610'; g.lineWidth = 2; g.beginPath(); g.arc(...p, 6, 0, 7); g.fill(); g.stroke(); }
+      const p = pts[Math.min(n, Math.floor(bead * n))];
+      g.fillStyle = '#fff'; g.strokeStyle = '#2e1c0c'; g.lineWidth = 2; g.beginPath(); g.arc(...p, 6.5, 0, 7); g.fill(); g.stroke();
     }
     if (!laid && !now.tied) {
-      const p = pts.at(-1);
-      g.fillStyle = '#d47e3a'; g.strokeStyle = '#3a2610'; g.lineWidth = 2; g.beginPath(); g.arc(...p, 10, 0, 7); g.fill(); g.stroke();
-      if (!drag) { g.strokeStyle = '#ffffff70'; g.beginPath(); g.arc(...p, 15 + 2 * Math.sin(performance.now() / 300), 0, 7); g.stroke(); }
-    }
-    g.restore();
-    const wound = level.nails.some((x) => x.most) ? word(rope(), nails()) : null;
-    for (const { id, color, p, most } of dots) {
-      const out = pulled.has(id), y = out ? p[1] - LIFT : p[1];
-      g.globalAlpha = out ? 0.55 : 1;
-      g.fillStyle = COLOR[color]; g.beginPath(); g.arc(p[0], y, 9, 0, 7); g.fill();
-      g.fillStyle = '#10252b'; g.font = '600 11px Figtree, system-ui, sans-serif'; g.fillText(color[0].toUpperCase(), p[0], y + 0.5);
-      if (most) {
-        const c = passes(wound, id);
-        g.font = '600 14px Figtree, system-ui, sans-serif'; g.fillStyle = c > most ? '#ff8a75' : '#f6eedc';
-        g.fillText(`${c} of ${most}`, p[0], 92);
-      }
-      g.globalAlpha = 1;
+      const [x, y] = pts.at(-1);
+      if (!drag) { g.strokeStyle = '#ffffff8c'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 16 + (hint > 0 ? 3 * Math.sin(hint / 260) : 0), 0, 7); g.stroke(); }
+      g.fillStyle = '#2e1c0c'; g.beginPath(); g.arc(x, y, 10.5, 0, 7); g.fill();
+      g.fillStyle = '#e08a43'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill();
+      g.fillStyle = '#ffffff80'; g.beginPath(); g.arc(x - 3, y - 3, 2.6, 0, 7); g.fill();
     }
   }
-  function frameAndPicture() {
-    g.fillStyle = '#0a222966'; g.fillRect(118, 350, 132, 78);
-    g.fillStyle = '#a86f35'; g.fillRect(112, 342, 136, 80);
-    g.fillStyle = '#d79a55'; g.fillRect(115, 345, 130, 74);
-    g.fillStyle = '#f6eedc'; g.fillRect(121, 351, 118, 62);
-    if (image) g.drawImage(image, 126, 355, 108, 54);
-    g.strokeStyle = '#f5bd3d'; g.lineWidth = 3;
-    for (const p of [LEFT, RIGHT]) { g.beginPath(); g.arc(...p, 6, 0, 7); g.stroke(); }
-  }
-  refresh(); pull([]); step();
-  return { setArt, stop() { cancelAnimationFrame(frame); run++; } };
+  const resized = new ResizeObserver(wake); resized.observe(cv);
+  document.fonts?.ready.then(() => { sprites = null; wake(); });
+  setArt(art); refresh(); pull([]);
+  return { setArt, stop() { cancelAnimationFrame(frame); frame = -1; resized.disconnect(); run++; } };
 }
