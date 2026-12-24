@@ -23,6 +23,7 @@ tested and deployed.
 | `site/js/play.js` | One wall: drawing, input, testing |
 | `site/js/themes.js`, `art.js` | Colours of each room, and the pictures |
 | `site/js/app.js`, `laid.js`, `dom.js` | Pages, laid ropes, helpers |
+| `site/index.html` | The page, including the instructions |
 | `tools/words.mjs` | Finds the shortest windings for a goal |
 | `tools/laid.mjs` | Searches for laid ropes: `node tools/laid.mjs anyTwo 1 45` |
 | `tests/` | Proofs. **`tests/answers.mjs` contains every solution** |
@@ -34,6 +35,10 @@ direction. A pass followed directly by its opposite cancels out. Pulling a nail
 deletes it from the list, and the picture falls exactly when everything cancels.
 The rope on screen is simulated separately, one point at a time, and may never
 sweep across a nail. The tests check that both always agree.
+
+A level page always fits the window: the wall takes whatever height the goal and the
+buttons leave. Rules belong in the instructions, which open by themselves the first
+time a player meets a new kind of level.
 
 The wall is redrawn only while something moves, and an idle wall draws nothing.
 Frames, shadows and nails are painted once and then copied, so keep gradients and

@@ -7,7 +7,8 @@
 //
 // kind 'wind': the player winds the rope. kind 'laid': the rope is fixed and the
 // player places the nails. `most` on a nail limits how often the rope may pass
-// over it. Never change an id: saved games use it.
+// over it. The first line of every goal is the same; the page leaves it to the
+// instructions. Never change an id: saved games use it.
 import { hangs, passes } from './rope.js';
 
 const R = 'red', B = 'blue', G = 'gold', W = 'white';
@@ -23,7 +24,7 @@ const pairs = [[1, 2], [1, 3], [1, 4], [2, 3], [2, 4], [3, 4]];
 
 export const ROOMS = [
   {
-    name: 'First nails', rule: 'Drag the loose end of the rope around the nails and fasten it to the empty ring. The rope slides past itself.',
+    name: 'First nails', task: 'Wind the rope',
     levels: [
       { id: 'only-red', title: 'Only red', kind: 'wind', nails: row([R, B]), goal: [hung, stays('Pull blue', [2]), falls('Pull red', [1])] },
       { id: 'only-both', title: 'Only both', kind: 'wind', nails: row([R, B]), goal: [hung, stays('Pull either nail', [1], [2]), falls('Pull both', [1, 2])] },
@@ -32,7 +33,7 @@ export const ROOMS = [
     ],
   },
   {
-    name: 'Someone else’s rope', rule: 'This rope is already fastened and cannot be moved. Drag the nails into its loops.',
+    name: 'Someone else’s rope', task: 'Place the nails',
     levels: [
       { id: 'laid-1', title: 'Two nails wanted', kind: 'laid', nails: loose([R, B]), goal: [hung, falls('Pull either nail', [1], [2])],
         rope: [[203, 256], [293, 229], [135, 97], [47, 234], [168, 272], [233, 136], [319, 266], [139, 248], [235, 109], [265, 270]] },
@@ -43,7 +44,7 @@ export const ROOMS = [
     ],
   },
   {
-    name: 'Tricks within tricks', rule: 'Drag the loose end of the rope around the nails and fasten it to the empty ring.',
+    name: 'Tricks within tricks', task: 'Wind the rope',
     levels: [
       { id: 'red-and-a-blue', title: 'Red and a blue', kind: 'wind', nails: row([B, R, B]), goal: [hung, stays('Pull only red', [2]), stays('Pull both blues', [1, 3]), falls('Pull red and one blue', [1, 2], [2, 3])] },
       { id: 'either-pair', title: 'Either pair', kind: 'wind', nails: row([R, B, R, B]), goal: [hung, stays('Pull one of each colour', [1, 2], [2, 3], [3, 4], [1, 4]), falls('Pull both reds', [1, 3]), falls('Pull both blues', [2, 4])] },
@@ -52,7 +53,7 @@ export const ROOMS = [
     ],
   },
   {
-    name: 'No clean split', rule: 'Drag the loose end of the rope around the nails and fasten it to the empty ring.',
+    name: 'No clean split', task: 'Wind the rope',
     levels: [
       { id: 'two-of-three', title: 'Any two of three', kind: 'wind', nails: row([R, B, G]), goal: [hung, stays('Pull any one nail', [1], [2], [3]), falls('Pull any two', [1, 2], [1, 3], [2, 3])] },
       { id: 'three-of-four', title: 'Any three of four', kind: 'wind', nails: row([R, B, G, W]), goal: [hung, stays('Pull any two nails', ...pairs), falls('Pull any three', [1, 2, 3], [1, 2, 4], [1, 3, 4], [2, 3, 4])] },
@@ -61,7 +62,7 @@ export const ROOMS = [
     ],
   },
   {
-    name: 'Someone else’s knots', rule: 'This rope is already fastened and cannot be moved. Drag the nails into its loops.',
+    name: 'Someone else’s knots', task: 'Place the nails',
     levels: [
       { id: 'laid-4', title: 'Twelve loops', kind: 'laid', nails: loose([R, B, G]), goal: [hung, stays('Pull any one nail', [1], [2], [3]), falls('Pull any two', [1, 2], [1, 3], [2, 3])],
         rope: [[78, 175], [188, 232], [247, 130], [131, 117], [46, 188], [171, 205], [175, 96], [323, 104], [304, 199], [199, 133], [94, 167], [61, 100], [239, 93], [184, 181]] },
@@ -70,7 +71,7 @@ export const ROOMS = [
     ],
   },
   {
-    name: 'Worn nails', rule: 'The number on a worn nail is the most times the rope may pass over it. Otherwise the nail breaks.',
+    name: 'Worn nails', task: 'Wind the rope, but not too often',
     levels: [
       { id: 'worn-1', title: 'Two of three, worn', kind: 'wind', nails: row([R, B, G], [2, 2, 2]), goal: [hung, stays('Pull any one nail', [1], [2], [3]), falls('Pull any two', [1, 2], [1, 3], [2, 3])] },
       { id: 'worn-2', title: 'The weak middle', kind: 'wind', nails: row([R, G, B], [, 2]), goal: [hung, falls('Pull any one nail', [1], [2], [3])] },
@@ -79,7 +80,7 @@ export const ROOMS = [
     ],
   },
 ];
-export const LEVELS = ROOMS.flatMap((room, r) => room.levels.map((l) => ({ ...l, room: r, rule: room.rule })));
+export const LEVELS = ROOMS.flatMap((room, r) => room.levels.map((l) => ({ ...l, room: r }))).map((l, i) => ({ ...l, number: i + 1 }));
 
 export const broken = (w, nails) => nails.filter((n) => n.most && passes(w, n.id) > n.most);
 /** For each line of the goal, a pull that proves it wrong, or null. */

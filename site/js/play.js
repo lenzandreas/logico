@@ -15,9 +15,10 @@ const TRAY = [[36, 372], [78, 372], [282, 372], [324, 372], [36, 408]];
 /**
  * level: see levels.js; goal may be empty (the workbench).
  * saved / save: the state to continue from, and a function that keeps it.
- * art: SVG text of the framed picture. win: called once a test succeeds.
+ * art: SVG text of the framed picture. win: called once a test
+ * succeeds; the link it returns takes the place of the Test button.
  */
-export function mount({ level, stage, controls, say, saved, save, art, win }) {
+export function mount({ level, stage, controls, say, saved, save, art, win, goals }) {
   const laid = level.kind === 'laid', goal = level.goal;
   const cv = el('canvas', { role: 'img', 'aria-label': 'A wall with nails, a rope and a picture. Drag to play.' }), g = cv.getContext('2d');
   cv.style.aspectRatio = `${W} / ${H - TOP}`;
@@ -50,12 +51,19 @@ export function mount({ level, stage, controls, say, saved, save, art, win }) {
   const keep = () => save(laid ? now : { pts: now.pts.map((p) => p.map((v) => Math.round(v * 10) / 10)), tied: now.tied });
 
   // ---- controls ---------------------------------------------------------------
+  const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const tool = (text, d, act) => { const b = button('', act); b.innerHTML = icon(d); b.append(el('span', { textContent: text })); return b; };
   const bTest = button('Test it', test, { className: 'main' });
-  const bUndo = button('Undo', () => travel(past, future)), bRedo = button('Redo', () => travel(future, past));
-  const bFollow = button('Follow the rope', () => { bead = 0; wake(); });
-  const bClear = button(laid ? 'Remove nails' : 'Unwind all', () => { remember(); now = blank(); settle(); });
-  const lines = el('ul', { className: 'goal' }, ...goal.map((l) => el('li', { textContent: l.text })));
-  controls.append(el('div', { className: 'row' }, ...(goal.length ? [bTest] : []), bUndo, bRedo, bClear, bFollow), lines);
+  let onward = null;
+  const bUndo = tool('Undo', 'M9 5L4 10L9 15M4 10H14A5 5 0 0 1 14 20H11', () => travel(past, future)), bRedo = tool('Redo', 'M15 5L20 10L15 15M20 10H10A5 5 0 0 0 10 20H13', () => travel(future, past));
+  const bFollow = tool('Follow', 'M4 19C4 9 11 16 12 10S18 4 20 5M4 19h.01M20 5h.01', () => { bead = 0; wake(); });
+  const bClear = tool('Clear', 'M6 6L18 18M18 6L6 18', () => { remember(); now = blank(); settle(); });
+  const lines = el('ul', { className: 'goal' }, ...goal.map((l) => {
+    const [what, then] = l.text.split(': ');
+    return el('li', { hidden: !l.sets[0].length }, `${what}: `, el('strong', { textContent: then ?? '' }));
+  }));
+  goals.append(lines);
+  controls.append(bUndo, bRedo, bClear, bFollow, ...(goal.length ? [bTest] : []));
 
   function remember() { past.push(clone(now)); if (past.length > 300) past.shift(); future = []; }
   function travel(from, to) { if (!from.length || drag) return; to.push(clone(now)); now = from.pop(); settle(); }
@@ -63,7 +71,7 @@ export function mount({ level, stage, controls, say, saved, save, art, win }) {
     run++; pull([]); for (const li of lines.children) li.className = '';
     say(message); refresh(); keep();
   }
-  function refresh() { bTest.disabled = !ready(); bUndo.disabled = !past.length; bRedo.disabled = !future.length; }
+  function refresh() { onward?.remove(); onward = null; bTest.hidden = false; bTest.disabled = !ready(); bUndo.disabled = !past.length; bRedo.disabled = !future.length; }
 
   // Pulling nails always starts again from the rope as the player left it.
   // A laid rope is drawn loose until it is tested; `show` pulls it tight.
@@ -90,7 +98,7 @@ export function mount({ level, stage, controls, say, saved, save, art, win }) {
         return;
       }
     }
-    pull([], laid); win();
+    pull([], laid); onward = win(); bTest.hidden = true; controls.append(onward);
   }
 
   // ---- input --------------------------------------------------------------------

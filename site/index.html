@@ -16,17 +16,34 @@
 <main id="gallery" hidden>
   <header><div>
     <h1>Hang by a Thread</h1>
-    <p>Hang each picture so that it falls when the right nails are pulled, and only then. A picture shows its face once it is hung properly.</p>
-    <p><a id="go" class="main" href="#only-red">Start</a> <a href="#workbench">Workbench</a></p>
+    <p>Hang each picture so that it falls when the right nails are pulled, and only then.</p>
+    <p class="row"><a id="go" class="main" href="#only-red">Start</a><button type="button" id="how">How to play</button><a class="button" href="#workbench">Workbench</a></p>
   </div><div id="hero"></div></header>
+  <section id="choose"><h2>Choose a level</h2><p id="progress"></p></section>
   <div id="rooms"></div>
 </main>
 <main id="wall" hidden>
-  <nav aria-label="Pages"><a href="#gallery">Gallery</a><span></span><a id="prev">Previous</a><a id="next">Next</a></nav>
-  <section id="intro"><h1 id="title"></h1><p id="rule"></p><div id="count" class="row" role="group" aria-label="Nails on the workbench" hidden></div></section>
+  <nav aria-label="Level"><a href="#gallery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6L8 12L14 18"/></svg>Levels</a><div><h1 id="title"></h1><p id="place"></p></div><button type="button" id="ask" aria-label="How to play">?</button></nav>
+  <section id="top" aria-label="Goal"><div id="goals"></div><div id="count" class="row" role="group" aria-label="Nails on the workbench" hidden></div></section>
   <section id="stage" aria-label="Puzzle"></section>
   <section id="side"><p id="say" role="status"></p><div id="controls"></div></section>
 </main>
+<dialog id="help" aria-labelledby="help-title">
+  <form method="dialog">
+    <h2 id="help-title">How to play</h2>
+    <p>With every nail in place, the picture must hang. The goal says what must happen when nails are pulled.</p>
+    <section data-kind="wind"><svg viewBox="0 0 120 90" aria-hidden="true"><path d="M36 72h48v18H36z" fill="#b9793a"/><path d="M41 77h38v13H41z" fill="#e8d5ab"/><path d="M46 72C20 40 26 14 44 14C60 14 58 34 70 42" fill="none" stroke="#2e1c0c" stroke-width="5"/><path d="M46 72C20 40 26 14 44 14C60 14 58 34 70 42" fill="none" stroke="#e8c48a" stroke-width="3"/><circle cx="44" cy="30" r="8" fill="#2b1c10"/><circle cx="44" cy="30" r="6.5" fill="#f25c45"/><circle cx="88" cy="30" r="8" fill="#2b1c10"/><circle cx="88" cy="30" r="6.5" fill="#5aa8ff"/><circle cx="70" cy="42" r="7" fill="#e08a43" stroke="#2e1c0c" stroke-width="1.5"/><path d="M80 46Q92 54 78 66" fill="none" stroke="#2e1c0c" stroke-width="1.8" stroke-dasharray="3 3"/><circle cx="74" cy="71" r="4" fill="none" stroke="#8a5f12" stroke-width="2.4"/></svg><div><h3>Winding the rope</h3><p>Drag the loose end around the nails and drop it on the empty ring. The rope slides past itself.</p></div></section>
+    <section data-kind="laid"><svg viewBox="0 0 120 90" aria-hidden="true"><path d="M36 72h48v18H36z" fill="#b9793a"/><path d="M41 77h38v13H41z" fill="#e8d5ab"/><path d="M46 72C4 30 30 6 58 24S104 60 100 30S52 10 40 38S66 60 74 72" fill="none" stroke="#2e1c0c" stroke-width="5"/><path d="M46 72C4 30 30 6 58 24S104 60 100 30S52 10 40 38S66 60 74 72" fill="none" stroke="#e8c48a" stroke-width="3"/><circle cx="48" cy="30" r="8" fill="#2b1c10"/><circle cx="48" cy="30" r="6.5" fill="#f25c45"/><g opacity=".45"><circle cx="104" cy="78" r="8" fill="#2b1c10"/><circle cx="104" cy="78" r="6.5" fill="#5aa8ff"/></g><path d="M102 66Q100 52 92 42" fill="none" stroke="#2e1c0c" stroke-width="1.8" stroke-dasharray="3 3"/><circle cx="88" cy="34" r="8" fill="#2b1c10"/><circle cx="88" cy="34" r="6.5" fill="#5aa8ff"/></svg><div><h3>Placing the nails</h3><p>Here the rope is fastened and cannot be moved. Drag the nails into its loops.</p></div></section>
+    <section data-kind="worn"><svg viewBox="0 0 120 90" aria-hidden="true"><path d="M20 90C30 50 34 30 60 30S90 50 100 90" fill="none" stroke="#2e1c0c" stroke-width="5"/><path d="M20 90C30 50 34 30 60 30S90 50 100 90" fill="none" stroke="#e8c48a" stroke-width="3"/><path d="M34 90C42 56 46 40 60 40S78 56 86 90" fill="none" stroke="#2e1c0c" stroke-width="5"/><path d="M34 90C42 56 46 40 60 40S78 56 86 90" fill="none" stroke="#e8c48a" stroke-width="3"/><circle cx="60" cy="54" r="8" fill="#2b1c10"/><circle cx="60" cy="54" r="6.5" fill="#f7c044"/><rect x="35" y="4" width="50" height="19" rx="4" fill="#2b1c10"/><text x="60" y="18" text-anchor="middle" font-size="13" font-weight="600" fill="#f4ecda">2 of 2</text></svg><div><h3>Worn nails</h3><p>The label counts how often the rope passes over the nail, and the most it can bear. One pass more and it breaks.</p></div></section>
+    <dl>
+      <div><dt>Test it</dt><dd>pulls the nails named in the goal.</dd></div>
+      <div><dt>Tap a nail</dt><dd>to pull it yourself. Tap again to put it back.</dd></div>
+      <div><dt>Undo</dt><dd>goes back one step. A step is one pass over a nail, or one nail moved.</dd></div>
+      <div><dt>Follow</dt><dd>runs a bead along the rope from end to end.</dd></div>
+    </dl>
+    <button class="main">Got it</button>
+  </form>
+</dialog>
 <noscript>This game needs JavaScript.</noscript>
 <script type="module" src="js/app.js"></script>
 </body>
