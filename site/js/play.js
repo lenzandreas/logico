@@ -11,6 +11,7 @@ const W = 360, TOP = 62, H = 430;
 const FRAME = [118, 340, 124, 88];
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const near = (p, q, d) => Math.hypot(p[0] - q[0], p[1] - q[1]) < d;
+const ease = (t) => t * t * (3 - 2 * t);
 const copy = (pts) => pts.map((p) => [...p]);
 const TRAY = [[36, 372], [78, 372], [282, 372], [324, 372], [36, 408]];
 
@@ -147,7 +148,7 @@ export function mount({ level, stage, controls, say, saved, save, art, win, goal
   const shown = () => new Promise((done) => {
     const start = performance.now(), look = setInterval(() => {
       const t = performance.now() - start;
-      if (t > (falling ? 1100 : 850) && (!falling || drop > 330 || t > 1800)) { clearInterval(look); done(); }
+      if (t > (!pulled.size ? 800 : falling ? 1700 : 1400) && (!falling || drop > 330 || t > 3600)) { clearInterval(look); done(); }
     }, 50);
   });
 
@@ -249,11 +250,19 @@ export function mount({ level, stage, controls, say, saved, save, art, win, goal
     const dt = now60 - last;
     if (dt < 12) return; // fast displays: sixty pictures a second are enough
     last = now60;
-    const ms = Math.min(dt, 50), active = nails().filter((n) => !pulled.has(n.id));
-    let busy = Boolean(drag);
-    if (falling) {
-      pullTight(110, 7, active, { near: 6, spread: 6, min: 4, max: 11 });
-      if (measure() < 100 || ++slack > 45) { speed += 1; drop += speed; if (dust < 0 && drop > 70) dust = 0; }
+    const ms = Math.min(dt, 50);
+    let busy = Boolean(drag), out = true;
+    // A nail takes a moment to leave the wall. The rope reacts only once it is out.
+    for (const n of level.nails) {
+      const to = pulled.has(n.id) ? 1 : 0, was = lifts[n.id] ?? to;
+      lifts[n.id] = still.matches ? to : to ? Math.min(1, was + ms / 550) : Math.max(0, was - ms / 250);
+      if (lifts[n.id] !== to) busy = true;
+      if (to && lifts[n.id] < 0.8) out = false;
+    }
+    const active = nails().filter((n) => !pulled.has(n.id) || !out);
+    if (falling && out) {
+      pullTight(8 + slack, 7, active, { near: 6, spread: 6, min: 4, max: 11 });
+      if (measure() < 100 || ++slack > 80) { speed += 0.7; drop += speed; if (dust < 0 && drop > 70) dust = 0; }
       busy ||= drop < H;
     } else if (!laid) {
       if (!pulled.size) pts = now.pts;
@@ -262,11 +271,6 @@ export function mount({ level, stage, controls, say, saved, save, art, win, goal
     const size = measure();
     if (Math.abs(size - long) > 0.03) busy = true;
     long = size;
-    for (const n of level.nails) {
-      const to = pulled.has(n.id) ? 1 : 0, was = lifts[n.id] ?? to;
-      lifts[n.id] = still.matches || Math.abs(to - was) < 0.01 ? to : was + (to - was) * 0.22;
-      if (lifts[n.id] !== to) busy = true;
-    }
     if (flip) { flip += ms / 560; if (flip >= 1) { flip = 0; image = turned; turned = null; sprites = null; } busy = true; }
     if (bead >= 0) { bead += ms / 5500; if (bead >= 1) bead = -1; busy = true; }
     if (dust >= 0 && dust < 1) { dust += ms / 520; busy = true; }
@@ -317,7 +321,7 @@ export function mount({ level, stage, controls, say, saved, save, art, win, goal
     if (!sprites) paintSprites(k);
     g.setTransform(k, 0, 0, k, -view.x * k, -view.y * k); g.clearRect(view.x, view.y, view.w, view.h);
     g.lineJoin = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const dots = level.nails.map((n, i) => ({ ...n, p: laid ? (drag?.i === i && drag.at) || now.spots[i] || TRAY[i] : [n.x, n.y], up: lifts[n.id] ?? 0 }));
+    const dots = level.nails.map((n, i) => ({ ...n, p: laid ? (drag?.i === i && drag.at) || now.spots[i] || TRAY[i] : [n.x, n.y], up: ease(lifts[n.id] ?? 0) }));
     for (const { p, up } of dots) {
       if (up > 0.05) { g.fillStyle = '#0009'; g.beginPath(); g.arc(...p, 3.2, 0, 7); g.fill(); g.strokeStyle = '#ffffff30'; g.lineWidth = 1; g.beginPath(); g.arc(...p, 4, 0.3, 2.6); g.stroke(); }
       g.fillStyle = `rgb(0 0 0 / ${0.38 - 0.2 * up})`; g.beginPath(); g.ellipse(p[0] + 3 + 9 * up, p[1] + 5 - 16 * up, 9.5, 9, 0, 0, 7); g.fill();
