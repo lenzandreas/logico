@@ -5,6 +5,8 @@ import { broken, judge } from './levels.js';
 import { NAIL } from './themes.js';
 import { el, button } from './dom.js';
 
+// Nails, picture and laid ropes live in this area. The wall shown around it is
+// larger when the window allows, and the rope may go anywhere on it.
 const W = 360, TOP = 62, H = 430;
 const FRAME = [118, 340, 124, 88];
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -21,8 +23,15 @@ const TRAY = [[36, 372], [78, 372], [282, 372], [324, 372], [36, 408]];
 export function mount({ level, stage, controls, say, saved, save, art, win, goals }) {
   const laid = level.kind === 'laid', goal = level.goal;
   const cv = el('canvas', { role: 'img', 'aria-label': 'A wall with nails, a rope and a picture. Drag to play.' }), g = cv.getContext('2d');
-  cv.style.aspectRatio = `${W} / ${H - TOP}`;
   stage.append(cv);
+  let view = { x: 0, y: TOP, w: W, h: H - TOP }; // the visible part of the wall
+  function look() {
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    const k = Math.min(w / W, h / (H - TOP), 1.75);
+    view = { x: (W - w / k) / 2, y: H - h / k, w: w / k, h: h / k };
+  }
+  look();
   let image = null, turned = null, flip = 0; // while the picture turns round, `turned` is its other side
   function setArt(svg, turn = false) {
     const im = new Image();
@@ -54,7 +63,7 @@ export function mount({ level, stage, controls, say, saved, save, art, win, goal
   const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const tool = (text, d, act) => { const b = button('', act); b.innerHTML = icon(d); b.append(el('span', { textContent: text })); return b; };
   const bTest = button('Test it', test, { className: 'main' });
-  let onward = null;
+  let onward = null, skip = null;
   const bUndo = tool('Undo', 'M9 5L4 10L9 15M4 10H14A5 5 0 0 1 14 20H11', () => travel(past, future)), bRedo = tool('Redo', 'M15 5L20 10L15 15M20 10H10A5 5 0 0 0 10 20H13', () => travel(future, past));
   const bFollow = tool('Follow', 'M4 19C4 9 11 16 12 10S18 4 20 5M4 19h.01M20 5h.01', () => { bead = 0; wake(); });
   const bClear = tool('Clear', 'M6 6L18 18M18 6L6 18', () => { remember(); now = blank(); settle(); });
@@ -68,8 +77,16 @@ export function mount({ level, stage, controls, say, saved, save, art, win, goal
   function remember() { past.push(clone(now)); if (past.length > 300) past.shift(); future = []; }
   function travel(from, to) { if (!from.length || drag) return; to.push(clone(now)); now = from.pop(); settle(); }
   function settle(message = '') {
-    run++; pull([]); for (const li of lines.children) li.className = '';
+    reach();
+    halt(); pull([]); for (const li of lines.children) li.className = '';
     say(message); refresh(); keep();
+  }
+  /** Brings a loose end that lies outside the window back into it. It is moved
+   *  like a finger would move it, so the winding stays the same. */
+  function reach() {
+    if (laid || now.tied || drag) return;
+    const end = now.pts.at(-1), q = inside(end, 12);
+    if (!near(end, q, 0.5)) now.pts.push(q);
   }
   function refresh() { onward?.remove(); onward = null; bTest.hidden = false; bTest.disabled = !ready(); bUndo.disabled = !past.length; bRedo.disabled = !future.length; }
 
@@ -82,34 +99,67 @@ export function mount({ level, stage, controls, say, saved, save, art, win, goal
     dust = -1; wake();
   }
 
+  /** Names nails in a sentence: 'red', 'the left blue and gold', 'both blues'. */
+  function named(ids) {
+    const on = ids.map((id) => nails().find((n) => n.id === id));
+    if (on.length === 2 && on[0].color === on[1].color) return `both ${on[0].color}s`;
+    return on.map((n) => {
+      const twin = nails().find((m) => m !== n && m.id !== n.id && m.color === n.color);
+      return twin ? `the ${n.x < twin.x ? 'left' : 'right'} ${n.color}` : n.color;
+    }).join(' and ').replace(/ and (?=.* and )/g, ', ');
+  }
+  /** Ends a running test, whatever the reason. */
+  function halt() { run++; skip = null; bTest.textContent = 'Test it'; }
+
+  // Plays every single pull the goal speaks about, so that nothing is taken on
+  // trust. The same button skips to the verdict, which is known from the start.
   async function test() {
-    const me = ++run, w = word(rope(), nails()), wrong = judge(w, goal), over = broken(w, level.nails);
+    if (skip) return skip();
+    halt();
+    const me = run, w = word(rope(), nails()), wrong = judge(w, goal), over = broken(w, level.nails);
     for (const li of lines.children) li.className = '';
     if (over.length) { pull([]); say(`The ${over[0].color} nail breaks. The rope passes over it ${passes(w, over[0].id)} times.`); return; }
-    for (const [i, line] of goal.entries()) {
-      const ids = wrong[i] ?? line.sets[Math.floor(Math.random() * line.sets.length)];
-      pull(ids, true); say(`${line.text} …`);
-      await new Promise((r) => setTimeout(r, falling ? 1450 : 1000));
-      if (me !== run) return;
-      lines.children[i].className = wrong[i] ? 'bad' : 'good';
-      if (wrong[i]) {
-        const names = ids.map((id) => level.nails[id - 1].color).join(' and ');
-        say(`${ids.length ? `Without ${names}, it` : 'It'} ${line.hang ? 'falls' : 'still hangs'}. ${line.hang ? 'It should stay.' : 'It should fall.'}`);
-        return;
+    const fault = wrong.findIndex(Boolean);
+    const verdict = (replay) => {
+      halt();
+      goal.forEach((_, i) => { lines.children[i].className = fault < 0 || i < fault ? 'good' : i === fault ? 'bad' : ''; });
+      if (fault < 0) { pull([], laid); onward = win(); bTest.hidden = true; controls.append(onward); return; }
+      const ids = wrong[fault], { hang } = goal[fault];
+      if (replay) pull(ids, true);
+      say(`${ids.length ? `Without ${named(ids)}, it` : 'It'} ${hang ? 'falls' : 'still hangs'}. ${hang ? 'It should stay.' : 'It should fall.'}`);
+    };
+    skip = () => verdict(true); bTest.textContent = 'Skip';
+    for (const [i, { sets, hang }] of goal.entries()) {
+      for (const [k, ids] of sets.entries()) {
+        pull(ids, true);
+        const bad = ids === wrong[i];
+        if (ids.length) say(`${sets.length > 1 ? `${k + 1} of ${sets.length}: without` : 'Without'} ${named(ids)}${bad ? ' …' : hang ? ', it stays.' : ', it falls.'}`);
+        else say('With every nail in place …');
+        await shown();
+        if (me !== run) return;
+        if (bad) return verdict(false);
       }
+      lines.children[i].className = 'good';
     }
-    pull([], laid); onward = win(); bTest.hidden = true; controls.append(onward);
+    verdict(false);
   }
+  /** Waits until the pull on screen has been seen: a fall to its end, a hang briefly. */
+  const shown = () => new Promise((done) => {
+    const start = performance.now(), look = setInterval(() => {
+      const t = performance.now() - start;
+      if (t > (falling ? 1100 : 850) && (!falling || drop > 330 || t > 1800)) { clearInterval(look); done(); }
+    }, 50);
+  });
 
   // ---- input --------------------------------------------------------------------
-  const at = (e) => { const b = cv.getBoundingClientRect(); return [((e.clientX - b.left) / b.width) * W, TOP + ((e.clientY - b.top) / b.height) * (H - TOP)]; };
-  const inside = ([x, y], m) => [Math.min(W - m, Math.max(m, x)), Math.min(H - m, Math.max(TOP + m, y))];
+  const at = (e) => { const b = cv.getBoundingClientRect(); return [view.x + ((e.clientX - b.left) / b.width) * view.w, view.y + ((e.clientY - b.top) / b.height) * view.h]; };
+  const inside = ([x, y], m, v = view) => [Math.min(v.x + v.w - m, Math.max(v.x + m, x)), Math.min(v.y + v.h - m, Math.max(v.y + m, y))];
   // A pulled nail floats above its hole; it answers in both places.
   const LIFT = 40;
   const hits = (p, id, [x, y]) => near(p, [x, y], 24) || (pulled.has(id) && near(p, [x, y - LIFT], 24));
   function toggle(id) {
     if (!ready()) return;
-    run++;
+    halt();
     const next = new Set(pulled); if (!next.delete(id)) next.add(id);
     pull([...next]);
     say(next.size ? `${falling ? 'It falls.' : 'It hangs.'} Tap a nail again to put it back.` : '');
@@ -127,7 +177,7 @@ export function mount({ level, stage, controls, say, saved, save, art, win, goal
     if (!near(p, now.tied ? RIGHT : now.pts.at(-1), 46)) return;
     e.preventDefault(); remember();
     if (now.tied) now = { pts: now.pts, tied: false };
-    run++; pull([]); pts = now.pts; say('');
+    halt(); pull([]); pts = now.pts; say('');
     for (const li of lines.children) li.className = '';
     drag = { turns: word(now.pts, level.nails).length }; cv.setPointerCapture(e.pointerId);
     lay(p); refresh();
@@ -135,7 +185,7 @@ export function mount({ level, stage, controls, say, saved, save, art, win, goal
   // The rope lies exactly where the finger went, then pulls itself tight.
   // Each pass over a nail becomes one step for Undo.
   function lay(p) {
-    const q = inside(p, 6);
+    const q = inside(p, 12);
     if (near(q, now.pts.at(-1), 0.5)) return;
     const before = now.pts.length < 900 ? clone(now) : null;
     now.pts.push(q);
@@ -149,7 +199,7 @@ export function mount({ level, stage, controls, say, saved, save, art, win, goal
     if (laid) {
       const p = at(e);
       if (!drag.at && near(p, drag.from, 6)) return;
-      if (!drag.at) { run++; pull([]); say(''); for (const li of lines.children) li.className = ''; }
+      if (!drag.at) { halt(); pull([]); say(''); for (const li of lines.children) li.className = ''; }
       drag.at = inside([p[0], p[1] - drag.lift], 8);
       return;
     }
@@ -171,7 +221,7 @@ export function mount({ level, stage, controls, say, saved, save, art, win, goal
     const d = drag; drag = null; hint = 0; wake();
     if (laid) {
       if (!d.at) return now.spots[d.i] ? toggle(d.i + 1) : undefined;
-      const spot = d.at[1] > 326 ? null : place(d.at);
+      const spot = d.at[1] > 326 ? null : place(inside(d.at, 8, { x: 0, y: TOP, w: W, h: H - TOP }));
       if (!spot && d.at[1] <= 326) return settle('There is no room for a nail there.');
       if (spot && now.spots.some((s, k) => k !== d.i && s && near(s, spot, 17))) return settle('Another nail is already there.');
       remember(); now.spots[d.i] = spot; settle(ready() ? (goal.length ? 'Test it, or tap a nail to pull it.' : '') : '');
@@ -260,12 +310,12 @@ export function mount({ level, stage, controls, say, saved, save, art, win, goal
   const stamp = (s, x, y) => g.drawImage(s.c, x, y, s.w, s.h);
 
   function draw() {
-    const w = Math.round(cv.clientWidth * Math.min(2, devicePixelRatio));
-    if (!w) return;
-    if (cv.width !== w) { cv.width = w; cv.height = Math.round((w * (H - TOP)) / W); sprites = null; }
-    const k = cv.width / W;
+    const dpr = Math.min(2, devicePixelRatio), w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+    if (!w || !h) return;
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; sprites = null; look(); }
+    const k = cv.width / view.w;
     if (!sprites) paintSprites(k);
-    g.setTransform(k, 0, 0, k, 0, -TOP * k); g.clearRect(0, 0, W, H + TOP);
+    g.setTransform(k, 0, 0, k, -view.x * k, -view.y * k); g.clearRect(view.x, view.y, view.w, view.h);
     g.lineJoin = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const dots = level.nails.map((n, i) => ({ ...n, p: laid ? (drag?.i === i && drag.at) || now.spots[i] || TRAY[i] : [n.x, n.y], up: lifts[n.id] ?? 0 }));
     for (const { p, up } of dots) {
@@ -327,7 +377,7 @@ export function mount({ level, stage, controls, say, saved, save, art, win, goal
       g.fillStyle = '#ffffff80'; g.beginPath(); g.arc(x - 3, y - 3, 2.6, 0, 7); g.fill();
     }
   }
-  const resized = new ResizeObserver(wake); resized.observe(cv);
+  const resized = new ResizeObserver(() => { look(); reach(); wake(); }); resized.observe(cv);
   document.fonts?.ready.then(() => { sprites = null; wake(); });
   setArt(art); refresh(); pull([]);
   return { setArt, stop() { cancelAnimationFrame(frame); frame = -1; resized.disconnect(); run++; } };
